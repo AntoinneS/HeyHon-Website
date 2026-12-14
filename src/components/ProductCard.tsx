@@ -14,8 +14,10 @@ interface Props {
 export default function ProductCard({ product, effectiveAvailable, status, showApproxUsd = false }: Props) {
   const [waitlistOpen, setWaitlistOpen] = useState(false);
   const [waitlistEmail, setWaitlistEmail] = useState('');
+  const [waitlistTrap, setWaitlistTrap] = useState('');
   const [waitlistDone, setWaitlistDone] = useState(false);
   const [waitlistSending, setWaitlistSending] = useState(false);
+  const [waitlistError, setWaitlistError] = useState<string | null>(null);
 
   const isBuyable = status === 'in_stock' || status === 'low_stock';
 
@@ -33,17 +35,29 @@ export default function ProductCard({ product, effectiveAvailable, status, showA
     e.preventDefault();
     if (!waitlistEmail.trim()) return;
     setWaitlistSending(true);
+    setWaitlistError(null);
     try {
-      await fetch('/api/leads/international', {
+      const res = await fetch('/api/leads/international', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           entryType: product.type === 'gift_box' ? 'GiftBox_Waitlist' : 'Restock_Alert',
           email: waitlistEmail.trim(),
+          sourcePage: typeof window !== 'undefined' ? window.location.pathname : '/shop',
+          productName: product.name,
+          productSku: product.sku,
+          website: waitlistTrap,
           notes: `Requested alert for ${product.sku} (${product.name})`,
         }),
       });
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!res.ok || !data.ok) {
+        setWaitlistError(data.error || 'Please enter a valid email address.');
+        return;
+      }
       setWaitlistDone(true);
+    } catch {
+      setWaitlistError('Connection error. Please try again.');
     } finally {
       setWaitlistSending(false);
     }
@@ -168,23 +182,36 @@ export default function ProductCard({ product, effectiveAvailable, status, showA
                   <CheckCircle2 className="h-4 w-4" strokeWidth={1.75} /> You’re on the priority list. We’ll alert you first.
                 </p>
               ) : (
-                <form onSubmit={handleWaitlist} className="flex gap-2">
-                  <input
-                    type="email"
-                    required
-                    value={waitlistEmail}
-                    onChange={(e) => setWaitlistEmail(e.target.value)}
-                    placeholder="Enter your email..."
-                    className="flex-1 rounded-lg border border-ink/15 bg-ivory px-3 py-2 text-sm text-ink focus:border-gold focus:outline-none"
-                  />
-                  <button
-                    type="submit"
-                    disabled={waitlistSending}
-                    className="rounded-lg bg-obsidian px-3.5 py-2 text-xs font-semibold text-ivory hover:bg-gold-deep transition"
-                  >
-                    {waitlistSending ? '...' : 'Join'}
-                  </button>
-                </form>
+                <div className="space-y-2">
+                  <form onSubmit={handleWaitlist} className="flex gap-2">
+                    <input
+                      type="text"
+                      name="hh_hp_check"
+                      tabIndex={-1}
+                      autoComplete="new-password"
+                      aria-hidden="true"
+                      value={waitlistTrap}
+                      onChange={(e) => setWaitlistTrap(e.target.value)}
+                      className="hidden"
+                    />
+                    <input
+                      type="email"
+                      required
+                      value={waitlistEmail}
+                      onChange={(e) => setWaitlistEmail(e.target.value)}
+                      placeholder="Enter your email..."
+                      className="flex-1 rounded-lg border border-ink/15 bg-ivory px-3 py-2 text-sm text-ink focus:border-gold focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={waitlistSending}
+                      className="rounded-lg bg-obsidian px-3.5 py-2 text-xs font-semibold text-ivory hover:bg-gold-deep transition"
+                    >
+                      {waitlistSending ? '...' : 'Join'}
+                    </button>
+                  </form>
+                  {waitlistError && <p className="text-[11px] font-medium text-red-700">{waitlistError}</p>}
+                </div>
               )}
             </div>
           )}

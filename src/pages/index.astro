@@ -220,6 +220,14 @@ const schemas = [
             placeholder="Your email address"
             class="flex-1 rounded-full border border-white/15 bg-obsidian-soft px-4 py-3 text-base sm:text-sm text-ivory placeholder:text-ivory/45 focus:border-gold focus:outline-none"
           />
+          <input
+            type="text"
+            name="hh_hp_check"
+            tabindex="-1"
+            autocomplete="new-password"
+            aria-hidden="true"
+            class="hidden"
+          />
           <button
             type="submit"
             id="hive-nl-btn"
@@ -245,18 +253,32 @@ const schemas = [
       nlBtn.disabled = true;
       nlBtn.textContent = 'Joining...';
       try {
-        await fetch('/api/leads/international', {
+        const res = await fetch('/api/leads/international', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             entryType: 'Newsletter',
             email: String(fd.get('email') || ''),
+            sourcePage: window.location.pathname || '/',
+            website: String(fd.get('hh_hp_check') || ''),
             notes: 'Home page harvest updates signup',
           }),
         });
+        const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+        if (!res.ok || !data.ok) {
+          nlMsg.textContent = data.error || 'Please enter a valid email address and try again.';
+          nlMsg.classList.remove('hidden', 'text-bloom-deep');
+          nlMsg.classList.add('text-red-700');
+          return;
+        }
         nlMsg.textContent = 'You are on the list! We will notify you on the next harvest drop.';
-        nlMsg.classList.remove('hidden');
+        nlMsg.classList.remove('hidden', 'text-red-700');
+        nlMsg.classList.add('text-bloom-deep');
         nlForm.reset();
+      } catch {
+        nlMsg.textContent = 'Connection hiccup. Please try again in a moment.';
+        nlMsg.classList.remove('hidden', 'text-bloom-deep');
+        nlMsg.classList.add('text-red-700');
       } finally {
         nlBtn.disabled = false;
         nlBtn.textContent = 'Join List';

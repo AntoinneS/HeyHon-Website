@@ -26,11 +26,14 @@ npm run dev
    ```
 2. **Add Secrets (Never Commit Keys):**
    ```bash
+   npx wrangler secret put RESEND_API_KEY
+   npx wrangler secret put ADMIN_DASHBOARD_KEY
    npx wrangler secret put HANDYPAY_API_KEY
    npx wrangler secret put HANDYPAY_WEBHOOK_SECRET
    npx wrangler secret put GOOGLE_APPS_SCRIPT_SYNC_URL
    npx wrangler secret put SHEET_SYNC_SHARED_SECRET
    ```
+   *(Resend sender & recipients are configured in `wrangler.jsonc` via `RESEND_FROM_EMAIL` and `ADMIN_ALERT_EMAILS`. Access the internal Command Center at `/admin` using `ADMIN_DASHBOARD_KEY`.)*
 3. **Wire Two-Way Google Sheets Sync:**
    - Open your **Hey Hon Command Center** Google Sheet → *Extensions → Apps Script*
    - Paste `google-apps-script/HeyHonSheetSync.gs`

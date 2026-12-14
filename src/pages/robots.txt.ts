@@ -13,6 +13,7 @@ export const GET: APIRoute = async ({ url }) => {
     'User-agent: *',
     'Allow: /',
     'Disallow: /api/',
+    'Disallow: /admin',
     '',
     'User-agent: OAI-SearchBot',
     'Allow: /',

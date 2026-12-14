@@ -28,6 +28,7 @@ export default function WholesaleCalculator() {
   const [phone, setPhone] = useState('');
   const [targetDate, setTargetDate] = useState('');
   const [notes, setNotes] = useState('');
+  const [websiteTrap, setWebsiteTrap] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<{ leadId: string; volumeTier: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -71,6 +72,8 @@ export default function WholesaleCalculator() {
           customLabeling: customLabel,
           targetDate,
           notes,
+          sourcePage: typeof window !== 'undefined' ? window.location.pathname : '/wholesale',
+          website: websiteTrap,
         }),
       });
       const data = (await res.json()) as { ok: boolean; leadId?: string; volumeTier?: string; error?: string };
@@ -239,6 +242,16 @@ export default function WholesaleCalculator() {
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
+            <input
+              type="text"
+              name="hh_hp_check"
+              tabIndex={-1}
+              autoComplete="new-password"
+              aria-hidden="true"
+              value={websiteTrap}
+              onChange={(e) => setWebsiteTrap(e.target.value)}
+              className="hidden"
+            />
             <div className="flex items-center gap-2.5 pb-3 border-b border-gold/20">
               <Building2 className="h-5 w-5 text-gold-deep" />
               <h3 className="font-serif text-2xl font-bold text-ink">Request Wholesale Pricing Sheet</h3>

@@ -14,6 +14,13 @@ export interface CloudflareEnv {
   HANDYPAY_API_BASE?: string;
   GOOGLE_APPS_SCRIPT_SYNC_URL?: string;
   SHEET_SYNC_SHARED_SECRET?: string;
+  RESEND_API_KEY?: string;
+  RESEND_FROM_EMAIL?: string;
+  ADMIN_ALERT_EMAILS?: string;
+  ADMIN_DASHBOARD_KEY?: string;
+  ADMIN_EMAIL?: string;
+  ALERT_RECIPIENTS?: string;
+  ALERT_FROM_EMAIL?: string;
 }
 
 type Runtime = import('@astrojs/cloudflare').Runtime<CloudflareEnv>;

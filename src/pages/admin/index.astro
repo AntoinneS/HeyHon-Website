@@ -1,0 +1,18 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import CommandCenterApp from '@/components/CommandCenterApp';
+import { isAdminAuthorized } from '@/lib/adminAuth';
+
+const initialAuthed = await isAdminAuthorized(Astro.request, Astro.locals.runtime?.env);
+---
+
+<BaseLayout
+  title="Hey Hon Command Center | Internal Admin"
+  description="Internal Hey Hon Jamaica Command Center for notification signups, Resend email logs, and honey orders."
+  canonicalPath="/admin"
+  noIndex={true}
+>
+  <section class="mx-auto max-w-7xl px-4 sm:px-6 py-8 sm:py-10">
+    <CommandCenterApp client:load initialAuthed={initialAuthed} />
+  </section>
+</BaseLayout>

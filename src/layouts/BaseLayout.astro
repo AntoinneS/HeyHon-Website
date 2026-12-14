@@ -12,6 +12,7 @@ interface Props {
   ogImage?: string;
   schemas?: Record<string, unknown>[];
   activeNav?: string;
+  noIndex?: boolean;
 }
 
 const {
@@ -21,6 +22,7 @@ const {
   ogImage = '/media/hey-hon-og.jpg',
   schemas = [],
   activeNav = '',
+  noIndex = false,
 } = Astro.props;
 
 const isPreviewHost =
@@ -47,7 +49,7 @@ const navLinks = [
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <meta name="robots" content={isPreviewHost ? 'noindex, nofollow' : 'index, follow, max-image-preview:large'} />
+    <meta name="robots" content={isPreviewHost || noIndex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large'} />
     <link rel="canonical" href={canonicalUrl} />
 
     <!-- Open Graph & Social -->
@@ -280,11 +282,54 @@ const navLinks = [
     <CartDrawer client:load />
     <AskHeyHonModal client:load />
 
+    <!-- Global Floating WhatsApp Order & Chat Button -->
+    <div
+      id="floating-whatsapp-wrap"
+      class="fixed bottom-5 right-5 z-40 transition-all duration-200 ease-out"
+    >
+      <span
+        aria-hidden="true"
+        class="wa-pulse-ring pointer-events-none absolute -inset-1 rounded-full border border-gold-bright/55 bg-gold-bright/15"
+      ></span>
+      <a
+        id="floating-whatsapp-btn"
+        href={`${BRAND.contact.whatsappUrl}?text=${encodeURIComponent("Hi Hey Hon! I'd like to ask about your raw St. Mary wildflower honey.")}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Chat with Hey Hon on WhatsApp"
+        class="wa-float-btn wa-shimmer relative inline-flex min-h-[48px] items-center gap-2.5 rounded-full border border-gold-bright/65 px-3.5 sm:px-4.5 py-2.5 text-ivory transition-transform duration-200 hover:-translate-y-0.5 hover:border-gold-bright focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-bright focus-visible:ring-offset-2 focus-visible:ring-offset-obsidian"
+      >
+        <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#25D366] text-white shadow-xs">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-4 w-4 fill-current" aria-hidden="true">
+            <path d="M12.031 2c-5.516 0-9.969 4.453-9.969 9.969 0 1.766.469 3.484 1.344 5L2 22l5.125-1.344c1.469.797 3.125 1.219 4.906 1.219 5.516 0 9.969-4.453 9.969-9.969S17.547 2 12.031 2Zm5.813 14.125c-.25.703-1.438 1.344-2 1.422-.516.078-1.172.109-1.891-.125-.438-.141-1-.328-1.719-.641-3.031-1.313-5.016-4.375-5.172-4.578-.156-.203-1.234-1.641-1.234-3.125s.781-2.219 1.063-2.516c.281-.297.609-.375.813-.375.203 0 .406 0 .578.016.188.016.438-.078.688.516.25.609.859 2.094.938 2.25.078.156.125.344.031.547-.094.203-.141.328-.297.5-.156.172-.328.391-.469.516-.156.156-.313.328-.141.641.172.313.781 1.281 1.672 2.078 1.156 1.031 2.125 1.344 2.438 1.5.313.156.484.125.672-.078.188-.203.766-.891.969-1.203.203-.313.406-.266.688-.156.281.109 1.797.844 2.109 1 .313.156.516.234.594.359.078.125.078.734-.172 1.438Z" />
+          </svg>
+        </span>
+        <span class="hidden sm:inline text-xs font-semibold tracking-wide text-ivory">Chat on WhatsApp</span>
+        <span class="sm:hidden text-xs font-semibold tracking-wide text-ivory">WhatsApp</span>
+      </a>
+    </div>
+
     <script>
       const cartBtn = document.getElementById('open-cart-btn');
       const askBtn = document.getElementById('open-ask-btn');
       const menuBtn = document.getElementById('mobile-menu-toggle');
       const mobileMenu = document.getElementById('mobile-menu');
+      const floatingWaWrap = document.getElementById('floating-whatsapp-wrap');
+      const openModals = new Set<string>();
+
+      window.addEventListener('heyhon:modal-state', (e) => {
+        const detail = (e as CustomEvent<{ source?: string; open?: boolean }>).detail;
+        if (!detail?.source) return;
+        if (detail.open) openModals.add(detail.source);
+        else openModals.delete(detail.source);
+
+        if (floatingWaWrap) {
+          const hide = openModals.size > 0;
+          floatingWaWrap.classList.toggle('opacity-0', hide);
+          floatingWaWrap.classList.toggle('pointer-events-none', hide);
+          floatingWaWrap.classList.toggle('translate-y-3', hide);
+        }
+      });
 
       cartBtn?.addEventListener('click', () => {
         window.dispatchEvent(new CustomEvent('heyhon:open-cart'));

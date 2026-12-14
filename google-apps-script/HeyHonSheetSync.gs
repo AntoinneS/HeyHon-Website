@@ -8,18 +8,23 @@
  * 3. Set Script Properties (Project Settings -> Script Properties):
  *    - CLOUDFLARE_SYNC_URL = https://heyhonjamaica.com/api/sync/sheet-webhook
  *    - SHARED_SECRET       = <same secret you set in Cloudflare as SHEET_SYNC_SHARED_SECRET>
- *    - ADMIN_NOTIFY_EMAIL  = <optional override email for order/lead alerts; defaults to heyhonjamaica@gmail.com>
+ *    - ADMIN_EMAIL         = <optional comma-separated override; defaults to heyhonjamaica@gmail.com, antoinnestewart@yahoo.com, jhanelledouglas@yahoo.com>
  * 4. Deploy -> New deployment -> Web app (Execute as: Me, Who has access: Anyone).
  *    Copy the Web App URL and save it in Cloudflare as GOOGLE_APPS_SCRIPT_SYNC_URL.
  * 5. Triggers -> Add Trigger -> `onInventoryEdit` -> Event source: From spreadsheet -> Event type: On edit.
  */
+
+var DEFAULT_ADMIN_EMAIL = 'heyhonjamaica@gmail.com, antoinnestewart@yahoo.com, jhanelledouglas@yahoo.com';
 
 function getConfig_() {
   const props = PropertiesService.getScriptProperties();
   return {
     syncUrl: props.getProperty('CLOUDFLARE_SYNC_URL') || 'https://heyhonjamaica.com/api/sync/sheet-webhook',
     secret: props.getProperty('SHARED_SECRET') || '',
-    notifyEmail: props.getProperty('ADMIN_NOTIFY_EMAIL') || 'heyhonjamaica@gmail.com',
+    notifyEmail:
+      props.getProperty('ADMIN_EMAIL') ||
+      props.getProperty('ADMIN_NOTIFY_EMAIL') ||
+      DEFAULT_ADMIN_EMAIL,
   };
 }
 
@@ -39,13 +44,14 @@ function manualSyncInventory() {
   );
 }
 
-function notifyAdmin_(subject, body, replyTo) {
+function notifyAdmin_(subject, body, replyTo, recipientsOverride) {
   try {
     const cfg = getConfig_();
-    if (!cfg.notifyEmail) return;
+    const toAddress = String(recipientsOverride || cfg.notifyEmail || DEFAULT_ADMIN_EMAIL).trim();
+    if (!toAddress) return;
     const fullSubject = subject.indexOf('[Hey Hon') === 0 ? subject : '[Hey Hon] ' + subject;
     const mailOpts = {
-      to: cfg.notifyEmail,
+      to: toAddress,
       subject: fullSubject,
       body: body,
     };
@@ -59,7 +65,7 @@ function notifyAdmin_(subject, body, replyTo) {
 }
 
 /**
- * Website -> Google Sheet (Called by Cloudflare Workers on checkout, HandyPay webhook, wholesale, waitlist)
+ * Website -> Google Sheet (Called by Cloudflare Workers on checkout, HandyPay webhook, wholesale, waitlist, newsletter, contact)
  */
 function doPost(e) {
   const cfg = getConfig_();
@@ -72,6 +78,13 @@ function doPost(e) {
   }
 
   const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const adminRecipients = payload.adminEmail || cfg.notifyEmail || DEFAULT_ADMIN_EMAIL;
+  // Cloudflare Workers now sends DMARC-authenticated alerts directly via mail.heyhonjamaica.com.
+  // Skip Apps Script MailApp by default unless explicitly opted in, to avoid Yahoo DMARC 554 5.7.9 bounces.
+  const allowAppsScriptMail =
+    PropertiesService.getScriptProperties().getProperty('ENABLE_APPS_SCRIPT_EMAIL') === 'true' &&
+    !Boolean(payload.skipEmail);
+  const skipEmail = !allowAppsScriptMail;
 
   if (payload.action === 'append_order' && payload.order) {
     const o = payload.order;
@@ -82,15 +95,25 @@ function doPost(e) {
       o.subtotalJmd, o.deliveryFeeJmd, o.totalJmd, o.giftNote, o.hidePrice ? 'TRUE' : 'FALSE',
       o.paymentStatus, o.fulfillmentStatus, o.handyPayTxId, o.notes,
     ]);
-    notifyAdmin_(
-      'New ' + o.channel + ' Order ' + o.orderId + ' (JMD $' + o.totalJmd + ')',
-      'Customer: ' + o.customerName + ' (' + o.phone + ')\n' +
-        'Items: ' + o.itemsSummary + '\n' +
-        'Delivery/Pickup: ' + o.parishOrPickup + '\n' +
-        'Total: JMD $' + o.totalJmd + '\n' +
-        'Gift Note: ' + (o.giftNote || 'None') + '\n' +
-        'Notes: ' + (o.notes || 'None')
-    );
+    if (!skipEmail) {
+      notifyAdmin_(
+        '[Hey Hon Order] New Honey Purchase - JMD $' + o.totalJmd + ' (' + (o.customerName || o.orderId) + ')',
+        'Source Page/Form: Harvest Bag Checkout (' + (o.channel || 'WhatsApp') + ')\n' +
+          'Timestamp: ' + (o.timestamp || new Date().toISOString()) + '\n' +
+          'Order ID: ' + o.orderId + '\n' +
+          'Payment Status/Method: ' + (o.paymentStatus || 'Pending') + ' (' + (o.channel || 'WhatsApp') + ')\n' +
+          'Name: ' + (o.customerName || 'N/A') + '\n' +
+          'Email: ' + (o.email || 'Not provided') + '\n' +
+          'Phone/WhatsApp: ' + (o.phone || 'N/A') + '\n' +
+          'Delivery/Location: ' + (o.parishOrPickup || 'N/A') + ' (' + (o.fulfillmentMethod || 'delivery') + ')\n' +
+          'Items/Order: ' + (o.itemsSummary || 'N/A') + '\n' +
+          'Subtotal: JMD $' + o.subtotalJmd + ' | Delivery: JMD $' + o.deliveryFeeJmd + ' | Total: JMD $' + o.totalJmd + '\n' +
+          'Gift Note: ' + (o.giftNote || 'None') + '\n' +
+          'Notes: ' + (o.notes || 'None'),
+        o.email,
+        adminRecipients
+      );
+    }
   }
 
   if (payload.action === 'decrement_stock') {
@@ -115,6 +138,22 @@ function doPost(e) {
         if (oVals[r][0] === payload.orderId) {
           orders.getRange(r + 1, 17).setValue('Paid');
           if (payload.handyPayTxId) orders.getRange(r + 1, 19).setValue(payload.handyPayTxId);
+          if (!skipEmail) {
+            notifyAdmin_(
+              '[Hey Hon Order] New Honey Purchase - JMD $' + oVals[r][13] + ' (' + (oVals[r][3] || payload.orderId) + ')',
+              'Order ID: ' + payload.orderId + '\n' +
+                'Payment Status/Method: Paid (HandyPay Online Card, Tx: ' + (payload.handyPayTxId || 'N/A') + ')\n' +
+                'Customer Name: ' + (oVals[r][3] || 'N/A') + '\n' +
+                'Phone: ' + (oVals[r][4] || 'N/A') + '\n' +
+                'Email: ' + (oVals[r][5] || 'Not provided') + '\n' +
+                'Items: ' + (oVals[r][6] || 'N/A') + '\n' +
+                'Delivery/Pickup: ' + (oVals[r][10] || 'N/A') + ' (' + (oVals[r][9] || 'delivery') + ')\n' +
+                'Total: JMD $' + oVals[r][13] + '\n' +
+                'Notes: ' + (oVals[r][19] || 'None'),
+              oVals[r][5],
+              adminRecipients
+            );
+          }
           break;
         }
       }
@@ -128,16 +167,21 @@ function doPost(e) {
       l.leadId, l.timestamp, l.businessOrName, l.category, l.email, l.phone,
       l.preferredSize, l.estQuantity, l.volumeTier, l.customLabeling, l.targetDate, l.status, l.notes,
     ]);
-    notifyAdmin_(
-      '[Hey Hon | Wholesale Catalog] New Inquiry ' + l.leadId + ' (' + l.estQuantity + ' jars)',
-      'Business/Event: ' + l.businessOrName + ' (' + l.category + ')\n' +
-        'Contact: ' + l.email + ' | ' + (l.phone || 'No phone') + '\n' +
-        'Order: ' + l.estQuantity + 'x ' + l.preferredSize + ' (' + l.volumeTier + ')\n' +
-        'Labeling: ' + l.customLabeling + '\n' +
-        'Target Date: ' + (l.targetDate || 'Flexible') + '\n' +
-        'Notes: ' + (l.notes || 'None'),
-      l.email
-    );
+    if (!skipEmail) {
+      notifyAdmin_(
+        '[Hey Hon Alert] New Notification Signup - Wholesale & Event Favors Inquiry',
+        'Source Page/Form: ' + (l.sourcePage || '/wholesale') + ' (Wholesale & Event Favors)\n' +
+          'Timestamp: ' + (l.timestamp || new Date().toISOString()) + '\n' +
+          'Name/Business: ' + (l.businessOrName || 'N/A') + ' (' + (l.category || 'N/A') + ')\n' +
+          'Email: ' + (l.email || 'N/A') + '\n' +
+          'Phone/WhatsApp: ' + (l.phone || 'Not provided') + '\n' +
+          'Delivery/Location: Target Date ' + (l.targetDate || 'Flexible') + '\n' +
+          'Items/Order: ' + l.estQuantity + 'x ' + l.preferredSize + ' (' + l.volumeTier + '), Labeling: ' + (l.customLabeling || 'Standard') + '\n' +
+          'Notes: ' + (l.notes || 'None'),
+        l.email,
+        adminRecipients
+      );
+    }
   }
 
   if (payload.action === 'append_intl_or_waitlist' && payload.entry) {
@@ -148,24 +192,47 @@ function doPost(e) {
       q.country, q.stateProvince, q.postalCode, q.qty266ml, q.qty500ml,
       q.estWeightKg, q.estCarrierBandUsd, q.status, q.notes,
     ]);
-    const categoryPrefix =
-      q.entryType === 'Newsletter'
-        ? '[Hey Hon | Join List]'
-        : q.entryType === 'GiftBox_Waitlist'
-          ? '[Hey Hon | Gift Box Waitlist]'
-          : q.entryType === 'Intl_Quote'
-            ? '[Hey Hon | International Quote]'
-            : '[Hey Hon | ' + (q.entryType || 'Lead') + ']';
-    notifyAdmin_(
-      categoryPrefix + ' New Submission (' + q.refId + ')',
-      'Name: ' + (q.name || 'Subscriber') + '\n' +
-        'Email: ' + q.email + ' | Phone: ' + (q.phoneWhatsapp || 'N/A') + '\n' +
-        'Destination: ' + (q.country || 'N/A') + ' ' + (q.stateProvince || '') + ' ' + (q.postalCode || '') + '\n' +
-        'Jars: ' + q.qty266ml + 'x 266ml, ' + q.qty500ml + 'x 500ml\n' +
-        'Estimate: ' + (q.estCarrierBandUsd || 'N/A') + '\n' +
-        'Notes: ' + (q.notes || 'None'),
-      q.email
-    );
+    if (!skipEmail) {
+      const locationStr = [q.country, q.stateProvince, q.postalCode].filter(Boolean).join(', ') || 'N/A';
+      notifyAdmin_(
+        '[Hey Hon Alert] New Notification Signup - ' + (q.entryType || 'Website Signup'),
+        'Source Page/Form: ' + (q.sourcePage || '/') + ' (' + (q.entryType || 'Lead') + ')\n' +
+          'Timestamp: ' + (q.timestamp || new Date().toISOString()) + '\n' +
+          'Name: ' + (q.name || 'Not provided') + '\n' +
+          'Email: ' + (q.email || 'N/A') + '\n' +
+          'Phone/WhatsApp: ' + (q.phoneWhatsapp || 'Not provided') + '\n' +
+          'Delivery/Location: ' + locationStr + '\n' +
+          'Items/Order: ' + (q.qty266ml || 0) + 'x 266ml, ' + (q.qty500ml || 0) + 'x 500ml | Est: ' + (q.estCarrierBandUsd || 'N/A') + '\n' +
+          'Notes: ' + (q.notes || 'None'),
+        q.email,
+        adminRecipients
+      );
+    }
+  }
+
+  if (payload.action === 'append_contact' && payload.inquiry) {
+    const c = payload.inquiry;
+    const sheet = ss.getSheetByName('Intl_Quotes_Waitlist');
+    sheet.appendRow([
+      c.refId, c.timestamp, 'Contact_Inquiry', c.name || '', c.email, c.phone || '',
+      '', '', '', 0, 0, 0, '', 'New',
+      (c.subject ? 'Topic: ' + c.subject + ' | ' : '') + (c.message || ''),
+    ]);
+    if (!skipEmail) {
+      notifyAdmin_(
+        '[Hey Hon Alert] New Notification Signup - Contact Inquiry (' + (c.subject || 'General Inquiry') + ')',
+        'Source Page/Form: ' + (c.sourcePage || '/contact') + ' (Contact Inquiry)\n' +
+          'Timestamp: ' + (c.timestamp || new Date().toISOString()) + '\n' +
+          'Name: ' + (c.name || 'Not provided') + '\n' +
+          'Email: ' + (c.email || 'N/A') + '\n' +
+          'Phone/WhatsApp: ' + (c.phone || 'Not provided') + '\n' +
+          'Delivery/Location: N/A\n' +
+          'Items/Order: Topic - ' + (c.subject || 'General Inquiry') + '\n' +
+          'Message/Notes: ' + (c.message || 'None'),
+        c.email,
+        adminRecipients
+      );
+    }
   }
 
   return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);

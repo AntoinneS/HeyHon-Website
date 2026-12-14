@@ -5,6 +5,12 @@ import { calculateLocalDeliveryFee } from '@/data/delivery';
 import { expandLinesToPhysicalJars, reserveStockForOrder, type CartLine } from '@/lib/inventory';
 import { createHandyPayCheckout } from '@/lib/handypay';
 import { pushToGoogleSheet } from '@/lib/sheets';
+import {
+  isHoneypotTripped,
+  isValidEmail,
+  sendOrderEmails,
+  type OrderAlertLineItem,
+} from '@/lib/notifications';
 
 interface CheckoutPayload {
   channel: 'HandyPay' | 'WhatsApp';
@@ -20,6 +26,7 @@ interface CheckoutPayload {
   recipientName?: string;
   recipientPhone?: string;
   lines: CartLine[];
+  website?: string;
 }
 
 function generateOrderId(): string {
@@ -34,8 +41,30 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
     const env = locals.runtime?.env;
     const body = (await request.json()) as CheckoutPayload;
 
+    if (isHoneypotTripped(body.website)) {
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          orderId: 'HH-OK',
+          channel: body.channel || 'WhatsApp',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
     if (!body.customerName?.trim() || !body.phone?.trim() || !body.deliveryOptionId || !body.lines?.length) {
-      return new Response(JSON.stringify({ ok: false, error: 'Missing required customer, delivery, or bag fields.' }), {
+      return new Response(
+        JSON.stringify({ ok: false, error: 'Missing required customer, delivery, or bag fields.' }),
+        {
+          status: 400,
+          headers: { 'Content-Type': 'application/json' },
+        }
+      );
+    }
+
+    const cleanEmail = body.email?.trim() || '';
+    if (cleanEmail && !isValidEmail(cleanEmail)) {
+      return new Response(JSON.stringify({ ok: false, error: 'Please enter a valid email address.' }), {
         status: 400,
         headers: { 'Content-Type': 'application/json' },
       });
@@ -44,6 +73,7 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
     // Validate items & compute authoritative subtotal on the server
     let subtotalJmd = 0;
     const itemSummaries: string[] = [];
+    const orderAlertItems: OrderAlertLineItem[] = [];
     for (const line of body.lines) {
       const product = PRODUCTS.find((p) => p.sku === line.sku);
       if (!product || product.statusOverride === 'coming_soon' || line.qty <= 0) {
@@ -52,13 +82,22 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
           headers: { 'Content-Type': 'application/json' },
         });
       }
-      subtotalJmd += product.priceJmd * line.qty;
-      itemSummaries.push(`${line.qty}x ${product.shortName} (${formatJmd(product.priceJmd * line.qty)})`);
+      const lineTotal = product.priceJmd * line.qty;
+      subtotalJmd += lineTotal;
+      itemSummaries.push(`${line.qty}x ${product.shortName} (${formatJmd(lineTotal)})`);
+      orderAlertItems.push({
+        sku: product.sku,
+        productName: product.name,
+        jarSize: product.sizeLabel,
+        quantity: line.qty,
+        lineTotalJmd: lineTotal,
+      });
     }
 
     const { feeJmd, isFreeUnlocked, option } = calculateLocalDeliveryFee(body.deliveryOptionId, subtotalJmd);
     const totalJmd = subtotalJmd + feeJmd;
     const orderId = generateOrderId();
+    const timestamp = new Date().toISOString();
 
     const physical = expandLinesToPhysicalJars(body.lines);
     const qty266ml = physical.get('HH-RAW-266') ?? 0;
@@ -77,11 +116,12 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
 
     const fulfillmentLabel = option?.fullLabel ?? option?.label ?? body.deliveryOptionId;
     const notesParts: string[] = [];
-    if (body.deliveryAddress) notesParts.push(`Address: ${body.deliveryAddress}`);
-    if (body.knutsfordStation) notesParts.push(`Station: ${body.knutsfordStation}`);
-    if (body.isDiasporaGift && body.recipientName) {
-      notesParts.push(`Recipient: ${body.recipientName} (${body.recipientPhone || 'N/A'})`);
+    if (body.deliveryAddress?.trim()) notesParts.push(`Address: ${body.deliveryAddress.trim()}`);
+    if (body.knutsfordStation?.trim()) notesParts.push(`Station: ${body.knutsfordStation.trim()}`);
+    if (body.isDiasporaGift && body.recipientName?.trim()) {
+      notesParts.push(`Recipient: ${body.recipientName.trim()} (${body.recipientPhone?.trim() || 'N/A'})`);
     }
+    const notesJoined = notesParts.join(' · ');
 
     // Persist order in Cloudflare D1 when bound
     if (env?.DB) {
@@ -98,7 +138,7 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
             body.channel,
             body.customerName.trim(),
             body.phone.trim(),
-            body.email?.trim() || null,
+            cleanEmail || null,
             JSON.stringify(body.lines),
             qty266ml,
             qty500ml,
@@ -118,47 +158,22 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
       }
     }
 
-    // Sync order row to Google Sheet (non-blocking best-effort)
-    await pushToGoogleSheet(env, {
-      action: 'append_order',
-      order: {
-        orderId,
-        timestamp: new Date().toISOString(),
-        channel: body.channel,
-        customerName: body.customerName.trim(),
-        phone: body.phone.trim(),
-        email: body.email?.trim() || '',
-        itemsSummary: itemSummaries.join(' | '),
-        qty266ml,
-        qty500ml,
-        fulfillmentMethod: option?.group || 'delivery',
-        parishOrPickup: fulfillmentLabel,
-        subtotalJmd,
-        deliveryFeeJmd: feeJmd,
-        totalJmd,
-        giftNote: body.giftNote?.trim() || '',
-        hidePrice: Boolean(body.hidePrice),
-        paymentStatus: 'Pending',
-        fulfillmentStatus: 'New',
-        handyPayTxId: '',
-        notes: notesParts.join(' · '),
-      },
-    });
-
     // Build pre-filled WhatsApp message (used directly for WhatsApp channel or as instant fallback)
     const waLines = [
       `*Hey Hon Order ${orderId}*`,
       ``,
       `*Buyer:* ${body.customerName.trim()}`,
       `*Phone:* ${body.phone.trim()}`,
-      body.email ? `*Email:* ${body.email.trim()}` : '',
+      cleanEmail ? `*Email:* ${cleanEmail}` : '',
       body.isDiasporaGift && body.recipientName
         ? `*Jamaica Recipient:* ${body.recipientName} (${body.recipientPhone || ''})`
         : '',
       `*Fulfillment:* ${fulfillmentLabel}`,
       body.knutsfordStation ? `*Knutsford Station:* ${body.knutsfordStation.trim()}` : '',
       body.deliveryAddress ? `*Address / Directions:* ${body.deliveryAddress.trim()}` : '',
-      body.giftNote ? `*Handwritten Gift Note:* "${body.giftNote.trim()}"${body.hidePrice ? ' (Hide price on slip)' : ''}` : '',
+      body.giftNote
+        ? `*Handwritten Gift Note:* "${body.giftNote.trim()}"${body.hidePrice ? ' (Hide price on slip)' : ''}`
+        : '',
       ``,
       `*Items:*`,
       ...itemSummaries.map((s) => `• ${s}`),
@@ -171,13 +186,36 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
     const waPhone = env?.WHATSAPP_NUMBER || BRAND.contact.whatsappDigits;
     const whatsappUrl = `https://wa.me/${waPhone}?text=${encodeURIComponent(waLines.join('\n'))}`;
 
+    const sheetOrderPayload = {
+      orderId,
+      timestamp,
+      channel: body.channel,
+      customerName: body.customerName.trim(),
+      phone: body.phone.trim(),
+      email: cleanEmail,
+      itemsSummary: itemSummaries.join(' | '),
+      qty266ml,
+      qty500ml,
+      fulfillmentMethod: option?.group || 'delivery',
+      parishOrPickup: fulfillmentLabel,
+      subtotalJmd,
+      deliveryFeeJmd: feeJmd,
+      totalJmd,
+      giftNote: body.giftNote?.trim() || '',
+      hidePrice: Boolean(body.hidePrice),
+      paymentStatus: 'Pending',
+      fulfillmentStatus: 'New',
+      handyPayTxId: '',
+      notes: notesJoined,
+    };
+
     if (body.channel === 'HandyPay') {
       const origin = env?.SITE_URL || url.origin;
       const session = await createHandyPayCheckout(env, {
         orderId,
         amountJmd: totalJmd,
         customerName: body.customerName.trim(),
-        customerEmail: body.email?.trim(),
+        customerEmail: cleanEmail || undefined,
         customerPhone: body.phone.trim(),
         description: `Hey Hon Order ${orderId}: ${itemSummaries.join(', ')}`,
         successUrl: `${origin}/shop?order=${orderId}&status=paid`,
@@ -185,8 +223,55 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
         metadata: {
           qty_266ml: String(qty266ml),
           qty_500ml: String(qty500ml),
+          delivery_address: (body.deliveryAddress?.trim() || '').slice(0, 200),
+          recipient_name: (body.recipientName?.trim() || '').slice(0, 100),
+          recipient_phone: (body.recipientPhone?.trim() || '').slice(0, 40),
+          notes: notesJoined.slice(0, 300),
         },
       });
+
+      const isRedirectingToHostedPayment =
+        (session.mode === 'live' || session.mode === 'test') && Boolean(session.checkoutUrl);
+
+      if (isRedirectingToHostedPayment) {
+        // Do NOT email on unpaid HandyPay session creation (prevents abandoned-cart alerts).
+        // The purchase alert fires inside /api/webhooks/handypay once payment succeeds.
+        await pushToGoogleSheet(env, { action: 'append_order', order: sheetOrderPayload }, { skipEmail: true });
+      } else {
+        // HandyPay is unconfigured -> order immediately falls back to submitted WhatsApp order.
+        const emailResults = await sendOrderEmails(env, {
+          orderId,
+          customerName: body.customerName.trim(),
+          customerEmail: cleanEmail || undefined,
+          customerPhone: body.phone.trim(),
+          items: orderAlertItems,
+          qty266ml,
+          qty500ml,
+          subtotalJmd,
+          deliveryFeeJmd: feeJmd,
+          totalJmd,
+          fulfillmentMethod: option?.group || 'delivery',
+          parishOrPickup: fulfillmentLabel,
+          knutsfordStation: body.knutsfordStation?.trim(),
+          deliveryAddress: body.deliveryAddress?.trim(),
+          isDiasporaGift: Boolean(body.isDiasporaGift),
+          recipientName: body.recipientName?.trim(),
+          recipientPhone: body.recipientPhone?.trim(),
+          giftNote: body.giftNote?.trim(),
+          hidePrice: Boolean(body.hidePrice),
+          paymentStatus: 'Pending Confirmation (WhatsApp Fallback)',
+          paymentMethod: 'WhatsApp Order',
+          notes: notesJoined || undefined,
+          whatsappUrl,
+          timestamp,
+        });
+
+        await pushToGoogleSheet(
+          env,
+          { action: 'append_order', order: sheetOrderPayload },
+          { skipEmail: emailResults.admin.ok }
+        );
+      }
 
       return new Response(
         JSON.stringify({
@@ -202,6 +287,40 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       );
     }
+
+    // WhatsApp checkout: customer actively submitted their order -> notify customer + team immediately.
+    const emailResults = await sendOrderEmails(env, {
+      orderId,
+      customerName: body.customerName.trim(),
+      customerEmail: cleanEmail || undefined,
+      customerPhone: body.phone.trim(),
+      items: orderAlertItems,
+      qty266ml,
+      qty500ml,
+      subtotalJmd,
+      deliveryFeeJmd: feeJmd,
+      totalJmd,
+      fulfillmentMethod: option?.group || 'delivery',
+      parishOrPickup: fulfillmentLabel,
+      knutsfordStation: body.knutsfordStation?.trim(),
+      deliveryAddress: body.deliveryAddress?.trim(),
+      isDiasporaGift: Boolean(body.isDiasporaGift),
+      recipientName: body.recipientName?.trim(),
+      recipientPhone: body.recipientPhone?.trim(),
+      giftNote: body.giftNote?.trim(),
+      hidePrice: Boolean(body.hidePrice),
+      paymentStatus: 'Order Submitted (Pending WhatsApp Confirmation)',
+      paymentMethod: 'WhatsApp Order',
+      notes: notesJoined || undefined,
+      whatsappUrl,
+      timestamp,
+    });
+
+    await pushToGoogleSheet(
+      env,
+      { action: 'append_order', order: sheetOrderPayload },
+      { skipEmail: emailResults.admin.ok }
+    );
 
     return new Response(
       JSON.stringify({

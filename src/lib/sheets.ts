@@ -1,4 +1,5 @@
 import type { CloudflareEnv } from '@/env';
+import { DEFAULT_ADMIN_ALERT_EMAILS, getAlertRecipients, readServerEnv } from '@/lib/notifications';
 
 export type SheetSyncEvent =
   | {
@@ -40,7 +41,13 @@ export type SheetSyncEvent =
   | {
       action: 'append_intl_or_waitlist';
       entry: Record<string, string | number>;
+    }
+  | {
+      action: 'append_contact';
+      inquiry: Record<string, string | number>;
     };
+
+export const DEFAULT_ADMIN_EMAIL = DEFAULT_ADMIN_ALERT_EMAILS.join(', ');
 
 /**
  * Pushes structured events from Cloudflare Workers to the Hey Hon Command Center Google Sheet
@@ -48,22 +55,28 @@ export type SheetSyncEvent =
  */
 export async function pushToGoogleSheet(
   env: CloudflareEnv | undefined,
-  event: SheetSyncEvent
+  event: SheetSyncEvent,
+  options?: { skipEmail?: boolean }
 ): Promise<{ ok: boolean; skipped?: boolean; error?: string }> {
-  const url = env?.GOOGLE_APPS_SCRIPT_SYNC_URL;
+  const url = readServerEnv(env, 'GOOGLE_APPS_SCRIPT_SYNC_URL');
   if (!url) {
     return { ok: false, skipped: true, error: 'GOOGLE_APPS_SCRIPT_SYNC_URL not configured' };
   }
+
+  const secret = readServerEnv(env, 'SHEET_SYNC_SHARED_SECRET') || '';
+  const adminEmail = getAlertRecipients(env).join(', ');
 
   try {
     const res = await fetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        ...(env?.SHEET_SYNC_SHARED_SECRET ? { 'X-HeyHon-Secret': env.SHEET_SYNC_SHARED_SECRET } : {}),
+        ...(secret ? { 'X-HeyHon-Secret': secret } : {}),
       },
       body: JSON.stringify({
-        secret: env?.SHEET_SYNC_SHARED_SECRET || '',
+        secret,
+        adminEmail,
+        skipEmail: Boolean(options?.skipEmail),
         ...event,
       }),
     });

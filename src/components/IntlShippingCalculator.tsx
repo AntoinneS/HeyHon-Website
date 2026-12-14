@@ -12,6 +12,7 @@ export default function IntlShippingCalculator() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [websiteTrap, setWebsiteTrap] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submittedRef, setSubmittedRef] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -79,6 +80,8 @@ export default function IntlShippingCalculator() {
           qty500ml: qty500,
           estWeightKg: calc.grossKg,
           estCarrierBandUsd: calc.bandLabel,
+          sourcePage: typeof window !== 'undefined' ? window.location.pathname : '/international',
+          website: websiteTrap,
         }),
       });
       const data = (await res.json()) as { ok: boolean; refId?: string; error?: string };
@@ -280,6 +283,16 @@ export default function IntlShippingCalculator() {
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
+              <input
+                type="text"
+                name="hh_hp_check"
+                tabIndex={-1}
+                autoComplete="new-password"
+                aria-hidden="true"
+                value={websiteTrap}
+                onChange={(e) => setWebsiteTrap(e.target.value)}
+                className="hidden"
+              />
               <h3 className="font-serif text-2xl font-bold text-ink border-b border-gold/20 pb-3">
                 Lock In Your Exact Export Quote
               </h3>

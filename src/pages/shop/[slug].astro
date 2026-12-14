@@ -114,12 +114,44 @@ const schemas = [
                 Add to Bag ({formatJmd(product.priceJmd)})
               </button>
             ) : (
-              <a
-                href="/shop"
-                class="flex-1 text-center rounded-full bg-ink/10 px-8 py-4 text-sm font-semibold text-ink-muted"
-              >
-                Sold Out · View Available Jars
-              </a>
+              <div class="flex-1 min-w-[240px] rounded-2xl border border-gold/35 bg-parchment/95 p-4 space-y-2.5">
+                <p class="text-xs font-semibold text-gold-deep">
+                  {status === 'coming_soon'
+                    ? 'Launching soon. Get notified first when this opens:'
+                    : 'Batch sold out. Get notified first when this jar restocks:'}
+                </p>
+                <form
+                  id="pdp-restock-form"
+                  data-sku={product.sku}
+                  data-name={product.name}
+                  data-entry-type={product.type === 'gift_box' ? 'GiftBox_Waitlist' : 'Restock_Alert'}
+                  class="flex gap-2"
+                >
+                  <input
+                    type="text"
+                    name="hh_hp_check"
+                    tabindex="-1"
+                    autocomplete="new-password"
+                    aria-hidden="true"
+                    class="hidden"
+                  />
+                  <input
+                    type="email"
+                    name="email"
+                    required
+                    placeholder="Enter your email..."
+                    class="flex-1 rounded-xl border border-ink/15 bg-ivory px-3.5 py-2.5 text-sm text-ink focus:border-gold focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    id="pdp-restock-btn"
+                    class="rounded-xl bg-obsidian px-4 py-2.5 text-xs font-semibold text-ivory hover:bg-gold-deep transition"
+                  >
+                    Notify Me
+                  </button>
+                </form>
+                <p id="pdp-restock-msg" class="hidden text-xs font-semibold text-bloom-deep"></p>
+              </div>
             )}
             <a
               href={`${BRAND.contact.whatsappUrl}?text=${encodeURIComponent(`Hi Hey Hon! I'd like to order ${product.name} (${formatJmd(product.priceJmd)}).`)}`}
@@ -187,6 +219,53 @@ const schemas = [
         priceJmd: Number(btn.getAttribute('data-price') || 0),
         image: btn.getAttribute('data-image') || '/media/raw-honey.webp',
       });
+    });
+
+    const restockForm = document.getElementById('pdp-restock-form') as HTMLFormElement | null;
+    const restockBtn = document.getElementById('pdp-restock-btn') as HTMLButtonElement | null;
+    const restockMsg = document.getElementById('pdp-restock-msg');
+    restockForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!restockBtn || !restockMsg) return;
+      const fd = new FormData(restockForm);
+      const sku = restockForm.getAttribute('data-sku') || '';
+      const name = restockForm.getAttribute('data-name') || '';
+      const entryType = restockForm.getAttribute('data-entry-type') || 'Restock_Alert';
+      restockBtn.disabled = true;
+      restockBtn.textContent = 'Saving...';
+      try {
+        const res = await fetch('/api/leads/international', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            entryType,
+            email: String(fd.get('email') || ''),
+            sourcePage: window.location.pathname,
+            productSku: sku,
+            productName: name,
+            website: String(fd.get('hh_hp_check') || ''),
+            notes: `PDP restock alert for ${sku} (${name})`,
+          }),
+        });
+        const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+        if (!res.ok || !data.ok) {
+          restockMsg.textContent = data.error || 'Please enter a valid email address.';
+          restockMsg.classList.remove('hidden', 'text-bloom-deep');
+          restockMsg.classList.add('text-red-700');
+          return;
+        }
+        restockMsg.textContent = 'You are on the priority list! We will email you first when back in stock.';
+        restockMsg.classList.remove('hidden', 'text-red-700');
+        restockMsg.classList.add('text-bloom-deep');
+        restockForm.reset();
+      } catch {
+        restockMsg.textContent = 'Connection error. Please try again.';
+        restockMsg.classList.remove('hidden', 'text-bloom-deep');
+        restockMsg.classList.add('text-red-700');
+      } finally {
+        restockBtn.disabled = false;
+        restockBtn.textContent = 'Notify Me';
+      }
     });
   </script>
 </BaseLayout>

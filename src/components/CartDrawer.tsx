@@ -37,6 +37,7 @@ export default function CartDrawer() {
   const [recipientPhone, setRecipientPhone] = useState('');
   const [giftNote, setGiftNote] = useState('');
   const [hidePrice, setHidePrice] = useState(false);
+  const [websiteTrap, setWebsiteTrap] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [doneResult, setDoneResult] = useState<{
@@ -75,6 +76,10 @@ export default function CartDrawer() {
       window.removeEventListener('heyhon:open-cart', handleOpen);
     };
   }, []);
+
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('heyhon:modal-state', { detail: { source: 'cart', open } }));
+  }, [open]);
 
   useEffect(() => {
     const count = items.reduce((sum, i) => sum + i.qty, 0);
@@ -138,6 +143,7 @@ export default function CartDrawer() {
           recipientName,
           recipientPhone,
           lines: items.map((i) => ({ sku: i.sku, qty: i.qty })),
+          website: websiteTrap,
         }),
       });
 
@@ -349,6 +355,16 @@ export default function CartDrawer() {
               )}
 
               <div className="grid grid-cols-1 gap-3.5">
+                <input
+                  type="text"
+                  name="hh_hp_check"
+                  tabIndex={-1}
+                  autoComplete="new-password"
+                  aria-hidden="true"
+                  value={websiteTrap}
+                  onChange={(e) => setWebsiteTrap(e.target.value)}
+                  className="hidden"
+                />
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-ink-muted">
                     Your Full Name *

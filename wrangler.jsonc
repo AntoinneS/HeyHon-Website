@@ -6,10 +6,14 @@
   "compatibility_flags": ["nodejs_compat"],
   "assets": {
     "directory": "./dist",
-    "binding": "ASSETS"
+    "binding": "ASSETS",
+    "run_worker_first": true
   },
   "observability": {
-    "enabled": true
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
   },
   "routes": [
     { "pattern": "heyhonjamaica.com", "custom_domain": true },
@@ -20,7 +24,10 @@
     "GOOGLE_SHEET_ID": "1kVxhtemSDtAVdAZj9w3npNVIenHG2uCHB_8FSwTYMPQ",
     "WHATSAPP_NUMBER": "16582182734",
     "FREE_KINGSTON_THRESHOLD_JMD": "6000",
-    "WHOLESALE_MOQ": "10"
+    "WHOLESALE_MOQ": "10",
+    "RESEND_FROM_EMAIL": "Hey Hon Jamaica <orders@heyhonjamaica.com>",
+    "ADMIN_ALERT_EMAILS": "heyhonjamaica@gmail.com, antoinnestewart@yahoo.com, jhanelledouglas@yahoo.com",
+    "ADMIN_EMAIL": "heyhonjamaica@gmail.com, antoinnestewart@yahoo.com, jhanelledouglas@yahoo.com"
   },
   "d1_databases": [
     {
