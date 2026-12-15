@@ -19,6 +19,8 @@ export const GET: APIRoute = async () => {
     { path: '/learn', priority: '0.85' },
     { path: '/faq', priority: '0.8' },
     { path: '/contact', priority: '0.7' },
+    { path: '/terms', priority: '0.3' },
+    { path: '/refunds', priority: '0.3' },
   ];
 
   const productRoutes = PRODUCTS.filter((p) => p.type !== 'gift_box').map((p) => ({

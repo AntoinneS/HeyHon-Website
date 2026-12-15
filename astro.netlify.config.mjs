@@ -21,5 +21,6 @@ export default defineConfig({
     '/delivery.html': '/delivery',
     '/recipes.html': '/recipes',
     '/ship-honey-to-usa.html': '/international',
+    '/ship-honey-to-usa': '/international',
   },
 });

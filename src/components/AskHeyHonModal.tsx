@@ -41,6 +41,10 @@ export default function AskHeyHonModal() {
     };
   }, []);
 
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('heyhon:modal-state', { detail: { source: 'ask', open } }));
+  }, [open]);
+
   const results = useMemo<QuickResult[]>(() => {
     const q = query.trim().toLowerCase();
     if (!q) {
@@ -106,9 +110,9 @@ export default function AskHeyHonModal() {
       aria-modal="true"
       aria-label="Ask Hey Hon"
     >
-      <div className="fixed inset-0 bg-obsidian/45 backdrop-blur-sm" onClick={() => setOpen(false)} />
+      <div className="fixed inset-0 bg-obsidian/50" onClick={() => setOpen(false)} />
 
-      <div className="relative z-10 w-full max-w-2xl overflow-hidden rounded-2xl border border-obsidian/12 bg-ivory/98 backdrop-blur-2xl text-ink shadow-2xl">
+      <div className="relative z-10 w-full max-w-2xl overflow-hidden rounded-2xl border border-obsidian/12 bg-ivory text-ink shadow-2xl">
         <div className="flex items-center gap-3 border-b border-obsidian/10 bg-parchment/90 px-4 sm:px-5 py-4">
           <Search className="h-4 w-4 text-ink-muted shrink-0" strokeWidth={1.75} />
           <input

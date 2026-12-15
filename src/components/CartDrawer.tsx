@@ -187,11 +187,11 @@ export default function CartDrawer() {
   return (
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label="Harvest Bag">
       <div
-        className="fixed inset-0 bg-obsidian/45 backdrop-blur-sm transition-opacity"
+        className="fixed inset-0 bg-obsidian/50 transition-opacity"
         onClick={() => setOpen(false)}
       />
 
-      <aside className="relative z-10 flex h-full w-full max-w-md flex-col bg-ivory/98 backdrop-blur-2xl text-ink shadow-2xl border-l border-obsidian/12">
+      <aside className="relative z-10 flex h-full w-full max-w-md flex-col bg-ivory text-ink shadow-2xl border-l border-obsidian/12">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-obsidian/10 bg-parchment/90 px-5 sm:px-6 py-4">
           <div className="flex items-center gap-3">

@@ -44,7 +44,7 @@
   body {
     background-color: #E4D4BE;
     color: #261912;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   h1, h2, h3, .font-display {
@@ -65,17 +65,16 @@
   z-index: 0;
   pointer-events: none;
   overflow: hidden;
+  contain: strict;
   background: linear-gradient(160deg, #EBDDCA 0%, #E4D4BE 52%, #DAC3A5 100%);
 }
 
 .ambient-topo {
   position: absolute;
-  inset: -120px;
+  inset: 0;
   opacity: 0.72;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='680' height='680' viewBox='0 0 680 680'%3E%3Cg fill='none' stroke='%23543B29' stroke-opacity='0.075' stroke-width='1'%3E%3Cpath d='M-40 130 Q 170 45, 350 165 T 720 120'/%3E%3Cpath d='M-40 220 Q 185 135, 365 250 T 720 205'/%3E%3Cpath d='M-40 340 Q 150 265, 330 375 T 720 345'/%3E%3Cpath d='M-40 480 Q 190 405, 380 515 T 720 485'/%3E%3Cellipse cx='490' cy='215' rx='125' ry='64'/%3E%3Cellipse cx='490' cy='215' rx='78' ry='40'/%3E%3Cellipse cx='175' cy='485' rx='108' ry='56'/%3E%3C/g%3E%3C/svg%3E");
   background-size: 680px 680px;
-  animation: topo-drift 64s linear infinite;
-  will-change: transform;
 }
 
 .ambient-orb-1 {
@@ -87,10 +86,7 @@
   max-width: 820px;
   max-height: 820px;
   border-radius: 9999px;
-  background: radial-gradient(circle, rgba(232, 166, 58, 0.25) 0%, rgba(238, 174, 66, 0.08) 46%, transparent 72%);
-  filter: blur(36px);
-  animation: orb-float-a 26s ease-in-out infinite alternate;
-  will-change: transform;
+  background: radial-gradient(circle, rgba(232, 166, 58, 0.22) 0%, rgba(238, 174, 66, 0.08) 42%, transparent 72%);
 }
 
 .ambient-orb-2 {
@@ -102,10 +98,7 @@
   max-width: 760px;
   max-height: 760px;
   border-radius: 9999px;
-  background: radial-gradient(circle, rgba(180, 112, 42, 0.16) 0%, rgba(138, 75, 12, 0.05) 48%, transparent 72%);
-  filter: blur(40px);
-  animation: orb-float-b 32s ease-in-out infinite alternate;
-  will-change: transform;
+  background: radial-gradient(circle, rgba(180, 112, 42, 0.14) 0%, rgba(138, 75, 12, 0.05) 44%, transparent 72%);
 }
 
 .ambient-orb-3 {
@@ -117,31 +110,7 @@
   max-width: 600px;
   max-height: 600px;
   border-radius: 9999px;
-  background: radial-gradient(circle, rgba(255, 245, 226, 0.34) 0%, transparent 68%);
-  filter: blur(44px);
-  animation: orb-float-c 28s ease-in-out infinite alternate;
-  will-change: transform;
-}
-
-@keyframes topo-drift {
-  0% { transform: translate3d(0, 0, 0); }
-  50% { transform: translate3d(-44px, -28px, 0); }
-  100% { transform: translate3d(0, 0, 0); }
-}
-
-@keyframes orb-float-a {
-  0% { transform: translate3d(0, 0, 0) scale(1); }
-  100% { transform: translate3d(-5%, 7%, 0) scale(1.08); }
-}
-
-@keyframes orb-float-b {
-  0% { transform: translate3d(0, 0, 0) scale(1); }
-  100% { transform: translate3d(7%, -6%, 0) scale(1.1); }
-}
-
-@keyframes orb-float-c {
-  0% { transform: translate3d(0, 0, 0) scale(0.96); }
-  100% { transform: translate3d(-4%, -5%, 0) scale(1.06); }
+  background: radial-gradient(circle, rgba(255, 245, 226, 0.3) 0%, rgba(255, 245, 226, 0.1) 38%, transparent 70%);
 }
 
 /* Warm Sandstone Bento Tray */
@@ -150,9 +119,7 @@
   overflow: hidden;
   border-radius: 1.75rem;
   color: #261912;
-  background: linear-gradient(155deg, rgba(226, 203, 173, 0.9) 0%, rgba(219, 193, 159, 0.86) 100%);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: linear-gradient(155deg, rgba(226, 203, 173, 0.94) 0%, rgba(219, 193, 159, 0.91) 100%);
   border: 1px solid rgba(84, 59, 41, 0.16);
   box-shadow:
     inset 0 1px 0 rgba(255, 248, 237, 0.55),
@@ -198,9 +165,7 @@
 
 /* Warm Champagne Card Surface */
 .glass-pearl {
-  background: linear-gradient(180deg, rgba(247, 239, 228, 0.96) 0%, rgba(242, 231, 216, 0.93) 100%);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: linear-gradient(180deg, rgba(247, 239, 228, 0.98) 0%, rgba(242, 231, 216, 0.96) 100%);
   border: 1px solid rgba(84, 59, 41, 0.15);
   box-shadow:
     inset 0 1px 0 rgba(255, 251, 244, 0.85),
@@ -219,9 +184,7 @@
 
 /* Velvet Espresso-Bronze Instrument Panel */
 .glass-dark {
-  background: linear-gradient(150deg, rgba(42, 28, 20, 0.97) 0%, rgba(58, 39, 27, 0.95) 55%, rgba(33, 22, 16, 0.97) 100%);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: linear-gradient(150deg, rgba(42, 28, 20, 0.98) 0%, rgba(58, 39, 27, 0.97) 55%, rgba(33, 22, 16, 0.98) 100%);
   border: 1px solid rgba(232, 166, 58, 0.26);
   box-shadow:
     inset 0 1px 0 rgba(255, 245, 228, 0.07),
@@ -242,12 +205,84 @@
   animation: pulse-ring 2.8s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
 }
 
+[data-bloom-paused="true"] .bloom-pulse,
+[data-wa-paused="true"] .wa-pulse-ring,
+[data-wa-paused="true"] .wa-shimmer::after {
+  animation-play-state: paused !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bloom-pulse,
-  .ambient-topo,
-  .ambient-orb-1,
-  .ambient-orb-2,
-  .ambient-orb-3 {
-    animation: none;
+  .wa-pulse-ring,
+  .wa-shimmer::after {
+    animation: none !important;
   }
+}
+
+/* Floating WhatsApp Button: Gentle Breathing Pulse & Periodic Shimmer */
+@keyframes wa-pulse-ring {
+  0% {
+    transform: scale(0.96);
+    opacity: 0.55;
+  }
+  70% {
+    transform: scale(1.18);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.18);
+    opacity: 0;
+  }
+}
+
+@keyframes wa-shimmer {
+  0%, 72% {
+    transform: translateX(-140%) skewX(-20deg);
+    opacity: 0;
+  }
+  80% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translateX(240%) skewX(-20deg);
+    opacity: 0;
+  }
+}
+
+.wa-float-btn {
+  background: linear-gradient(135deg, #211610 0%, #1B3326 60%, #211610 100%);
+  box-shadow:
+    0 14px 32px -10px rgba(33, 22, 16, 0.55),
+    0 0 20px -4px rgba(238, 174, 66, 0.28);
+}
+
+.wa-float-btn:hover {
+  box-shadow:
+    0 18px 36px -10px rgba(33, 22, 16, 0.65),
+    0 0 26px -2px rgba(238, 174, 66, 0.45);
+}
+
+.wa-pulse-ring {
+  animation: wa-pulse-ring 3.2s cubic-bezier(0.22, 0.61, 0.36, 1) infinite;
+}
+
+.wa-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.wa-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(247, 227, 190, 0.28) 50%,
+    transparent 100%
+  );
+  transform: translateX(-140%) skewX(-20deg);
+  animation: wa-shimmer 5.6s ease-in-out infinite;
+  pointer-events: none;
 }

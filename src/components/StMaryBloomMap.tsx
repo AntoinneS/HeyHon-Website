@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ST_MARY_FLORA,
   MONTHS,
@@ -79,7 +79,7 @@ function toMapStageCoords(x: number, y: number): { left: number; top: number } {
   };
 }
 
-function PlantIcon({
+const PlantIcon = React.memo(function PlantIcon({
   plantId,
   bloomColor,
   isBlooming,
@@ -274,7 +274,7 @@ function PlantIcon({
       )}
     </svg>
   );
-}
+});
 
 function BeehiveClusterIcon({ className = 'w-14 h-12' }: { className?: string }) {
   return (
@@ -314,14 +314,37 @@ export default function StMaryBloomMap({ compact = false }: Props) {
   const [inBloomOnly, setInBloomOnly] = useState<boolean>(false);
   const [profileTab, setProfileTab] = useState<'health' | 'taste'>('health');
   const [selectedId, setSelectedId] = useState<string>('moringa');
+  const [isVisible, setIsVisible] = useState<boolean>(!compact);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+
+  // Pause pulse animations and seasonal auto-play when map is off-screen or tab is hidden
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    let inView = true;
+    const sync = () => setIsVisible(inView && !document.hidden);
+    const observer = new IntersectionObserver(
+      (entries) => {
+        inView = entries.some((entry) => entry.isIntersecting);
+        sync();
+      },
+      { rootMargin: '120px 0px' }
+    );
+    observer.observe(el);
+    document.addEventListener('visibilitychange', sync);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', sync);
+    };
+  }, []);
 
   useEffect(() => {
-    if (!playing) return;
+    if (!playing || !isVisible) return;
     const id = window.setInterval(() => {
       setMonth((prev) => (prev % 12) + 1);
     }, 1800);
     return () => window.clearInterval(id);
-  }, [playing]);
+  }, [playing, isVisible]);
 
   const summary = useMemo(() => getMonthBloomSummary(month), [month]);
 
@@ -464,7 +487,7 @@ export default function StMaryBloomMap({ compact = false }: Props) {
                 style={{ backgroundColor: summary.colorHex }}
                 title={summary.pfundLabel}
               >
-                <div className="w-6 h-8 rounded-full bg-white/25 blur-[2px] -translate-x-1 -translate-y-1" />
+                <div className="w-6 h-8 rounded-full bg-white/25 -translate-x-1 -translate-y-1" />
               </div>
 
               <div className="min-w-0">
@@ -538,7 +561,11 @@ export default function StMaryBloomMap({ compact = false }: Props) {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-8 space-y-3">
           {/* Illustrated St. Mary Hillside & Valley Landscape Canvas */}
-          <div className="relative w-full aspect-[4/3] sm:aspect-[10/7] min-h-[360px] rounded-3xl overflow-hidden border border-obsidian/12 shadow-sm bg-[#E9E4CC] select-none">
+          <div
+            ref={stageRef}
+            data-bloom-paused={isVisible ? 'false' : 'true'}
+            className="relative w-full aspect-[4/3] sm:aspect-[10/7] min-h-[360px] rounded-3xl overflow-hidden border border-obsidian/12 shadow-sm bg-[#E9E4CC] select-none"
+          >
             <svg
               viewBox="0 0 800 560"
               preserveAspectRatio="xMidYMid slice"
@@ -669,16 +696,16 @@ export default function StMaryBloomMap({ compact = false }: Props) {
 
             {/* Subtle Landscape Zone Labels */}
             <div className="pointer-events-none absolute top-3 left-3 flex flex-wrap gap-1.5 z-10">
-              <span className="rounded-full bg-ivory/85 backdrop-blur-sm px-2.5 py-1 text-[10px] font-semibold text-ink border border-obsidian/10">
+              <span className="rounded-full bg-ivory/94 px-2.5 py-1 text-[10px] font-semibold text-ink border border-obsidian/10">
                 St. Mary Hills & Valley
               </span>
-              <span className="hidden sm:inline-flex rounded-full bg-parchment/85 backdrop-blur-sm px-2.5 py-1 text-[10px] font-medium text-ink-muted border border-obsidian/10">
+              <span className="hidden sm:inline-flex rounded-full bg-parchment/94 px-2.5 py-1 text-[10px] font-medium text-ink-muted border border-obsidian/10">
                 Guy&apos;s Hill to Louisiana Foothills
               </span>
             </div>
 
             <div className="pointer-events-none absolute top-3 right-3 z-10 hidden sm:block">
-              <span className="rounded-full bg-parchment/85 backdrop-blur-sm px-2.5 py-1 text-[10px] font-medium text-ink-muted border border-obsidian/10">
+              <span className="rounded-full bg-parchment/94 px-2.5 py-1 text-[10px] font-medium text-ink-muted border border-obsidian/10">
                 Highland Ridges
               </span>
             </div>
@@ -689,8 +716,8 @@ export default function StMaryBloomMap({ compact = false }: Props) {
               className="absolute -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center pointer-events-none"
             >
               <div className="relative">
-                <div className="absolute -inset-2 rounded-full bg-gold-bright/30 blur-md" />
-                <BeehiveClusterIcon className="relative w-12 h-11 sm:w-14 sm:h-12 drop-shadow-md" />
+                <div className="absolute -inset-3 rounded-full bg-[radial-gradient(circle,rgba(238,174,66,0.34)_0%,transparent_70%)]" />
+                <BeehiveClusterIcon className="relative w-12 h-11 sm:w-14 sm:h-12" />
               </div>
               <span className="mt-0.5 rounded-full bg-obsidian/92 px-2 py-0.5 text-[10px] font-semibold text-gold-bright shadow-sm whitespace-nowrap">
                 Hey Hon Hives
@@ -732,7 +759,7 @@ export default function StMaryBloomMap({ compact = false }: Props) {
                     )}
                     {isBlooming && !isPeak && (
                       <span
-                        className="absolute inset-0.5 rounded-full opacity-25 blur-[2px]"
+                        className="absolute inset-0.5 rounded-full opacity-25"
                         style={{ backgroundColor: plant.colorHex }}
                       />
                     )}
@@ -745,7 +772,7 @@ export default function StMaryBloomMap({ compact = false }: Props) {
                       bloomColor={plant.colorHex}
                       isBlooming={isBlooming}
                       isPeak={isPeak}
-                      sizeClass="relative w-7 h-7 sm:w-9 sm:h-9 drop-shadow-xs"
+                      sizeClass="relative w-7 h-7 sm:w-9 sm:h-9"
                     />
                   </div>
 
@@ -765,7 +792,7 @@ export default function StMaryBloomMap({ compact = false }: Props) {
 
             {/* Bottom Map Legend Bar */}
             <div className="pointer-events-none absolute bottom-2.5 left-2.5 right-2.5 flex flex-wrap items-center justify-between gap-2 z-20">
-              <div className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 rounded-full bg-ivory/88 backdrop-blur-sm px-3 py-1.5 text-[10px] font-medium text-ink border border-obsidian/10 shadow-xs">
+              <div className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 rounded-full bg-ivory/94 px-3 py-1.5 text-[10px] font-medium text-ink border border-obsidian/10 shadow-xs">
                 <span className="inline-flex items-center gap-1">
                   <span className="w-2 h-2 rounded-full bg-gold" />
                   Peak Bloom
@@ -780,7 +807,7 @@ export default function StMaryBloomMap({ compact = false }: Props) {
                 </span>
               </div>
 
-              <div className="hidden sm:inline-flex rounded-full bg-ivory/88 backdrop-blur-sm px-3 py-1.5 text-[10px] font-medium text-ink-muted border border-obsidian/10">
+              <div className="hidden sm:inline-flex rounded-full bg-ivory/94 px-3 py-1.5 text-[10px] font-medium text-ink-muted border border-obsidian/10">
                 Tap any tree or flower to trace nectar to the hive
               </div>
             </div>

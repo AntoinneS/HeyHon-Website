@@ -51,6 +51,11 @@ const navLinks = [
     <meta name="description" content={description} />
     <meta name="robots" content={isPreviewHost || noIndex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large'} />
     <link rel="canonical" href={canonicalUrl} />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='7' fill='%23211610'/%3E%3Cpath d='M14 3.5 22.5 8.5v11L14 24.5 5.5 19.5v-11L14 3.5Z' fill='none' stroke='%23EEAE42' stroke-width='1.5'/%3E%3Cpath d='M14 8.5c2 3 3.7 4.9 3.7 6.9a3.7 3.7 0 1 1-7.4 0c0-2 1.7-3.9 3.7-6.9Z' fill='%23EEAE42'/%3E%3C/svg%3E"
+    />
 
     <!-- Open Graph & Social -->
     <meta property="og:site_name" content="Hey Hon Jamaica" />
@@ -100,7 +105,7 @@ const navLinks = [
       </div>
 
       <!-- Warm Toasted-Almond Sticky Navigation -->
-      <header class="sticky top-0 z-40 border-b border-obsidian/10 bg-ivory/88 backdrop-blur-xl text-ink">
+      <header class="sticky top-0 z-40 border-b border-obsidian/10 bg-ivory/95 backdrop-blur-sm text-ink">
         <div class="mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-6 py-3.5">
           <a href="/" class="flex items-center gap-2.5 group">
             <!-- Bespoke Minimalist Hexagonal Honey-Drop Emblem -->
@@ -171,7 +176,7 @@ const navLinks = [
           </div>
         </div>
 
-        <div id="mobile-menu" class="hidden lg:hidden border-t border-obsidian/10 bg-ivory/95 backdrop-blur-xl px-5 py-5">
+        <div id="mobile-menu" class="hidden lg:hidden border-t border-obsidian/10 bg-ivory/98 px-5 py-5">
           <div class="grid grid-cols-2 gap-2.5 text-sm">
             {navLinks.map((link) => (
               <a
@@ -285,7 +290,8 @@ const navLinks = [
     <!-- Global Floating WhatsApp Order & Chat Button -->
     <div
       id="floating-whatsapp-wrap"
-      class="fixed bottom-5 right-5 z-40 transition-all duration-200 ease-out"
+      style="contain: layout style;"
+      class="fixed bottom-5 right-5 z-40 transition-[opacity,transform] duration-200 ease-out"
     >
       <span
         aria-hidden="true"
@@ -328,6 +334,7 @@ const navLinks = [
           floatingWaWrap.classList.toggle('opacity-0', hide);
           floatingWaWrap.classList.toggle('pointer-events-none', hide);
           floatingWaWrap.classList.toggle('translate-y-3', hide);
+          floatingWaWrap.dataset.waPaused = hide ? 'true' : 'false';
         }
       });
 
@@ -342,25 +349,63 @@ const navLinks = [
         menuBtn.setAttribute('aria-expanded', String(!isHidden));
       });
 
-      // Small gracefully flying golden honeybees across the ambient obsidian background
+      // Small gracefully flying golden honeybees across the ambient background
+      // Optimized for desktop: capped backing resolution, 30fps delta-time pacing,
+      // pre-rendered halo sprite (zero per-frame gradient allocations), dirty-rect clearing,
+      // debounced resize, and automatic pause when hidden, blurred, or behind modals.
       (function initFlyingBees() {
         const canvas = document.getElementById('nectar-ambient-canvas') as HTMLCanvasElement | null;
         if (!canvas || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-        const ctx = canvas.getContext('2d');
+        const ctx = canvas.getContext('2d', { alpha: true, desynchronized: true });
         if (!ctx) return;
+
+        const MAX_BACKING_W = 1280;
+        const MAX_BACKING_H = 720;
+        const FRAME_INTERVAL_MS = 1000 / 30; // Smooth 30fps ambient glide (prevents 120-240Hz overdrive)
 
         let width = 0;
         let height = 0;
+        let scale = 1;
+
         const resize = () => {
-          width = canvas.width = window.innerWidth;
-          height = canvas.height = window.innerHeight;
+          const vw = Math.max(320, window.innerWidth);
+          const vh = Math.max(320, window.innerHeight);
+          scale = Math.min(1, MAX_BACKING_W / vw, MAX_BACKING_H / vh);
+          const nextW = Math.round(vw * scale);
+          const nextH = Math.round(vh * scale);
+          if (nextW === width && nextH === height) return;
+          width = canvas.width = nextW;
+          height = canvas.height = nextH;
         };
         resize();
-        window.addEventListener('resize', resize);
+
+        let resizeTimer = 0;
+        const onResize = () => {
+          window.clearTimeout(resizeTimer);
+          resizeTimer = window.setTimeout(resize, 160);
+        };
+        window.addEventListener('resize', onResize, { passive: true });
+
+        // Pre-render the warm sunlit halo once on a tiny offscreen canvas
+        const HALO_SIZE = 48;
+        const haloSprite = document.createElement('canvas');
+        haloSprite.width = HALO_SIZE;
+        haloSprite.height = HALO_SIZE;
+        const hctx = haloSprite.getContext('2d');
+        if (hctx) {
+          const half = HALO_SIZE / 2;
+          const grad = hctx.createRadialGradient(half, half, 0, half, half, half);
+          grad.addColorStop(0, 'rgba(217, 138, 43, 0.24)');
+          grad.addColorStop(1, 'rgba(217, 138, 43, 0)');
+          hctx.fillStyle = grad;
+          hctx.fillRect(0, 0, HALO_SIZE, HALO_SIZE);
+        }
 
         interface Bee {
           x: number;
           y: number;
+          prevX: number;
+          prevY: number;
           angle: number;
           targetX: number;
           targetY: number;
@@ -370,43 +415,75 @@ const navLinks = [
           size: number;
           opacity: number;
           phase: number;
+          wingFill: string;
+          wingStroke: string;
+          bodyFill: string;
+          stripeFill: string;
+          stingerStroke: string;
         }
 
-        const count = window.innerWidth < 768 ? 4 : 8;
+        const count = window.innerWidth < 768 ? 4 : 6;
         const bees: Bee[] = Array.from({ length: count }, () => {
           const x = Math.random() * width;
           const y = Math.random() * height;
+          const opacity = Math.random() * 0.28 + 0.34;
           return {
             x,
             y,
+            prevX: x,
+            prevY: y,
             angle: Math.random() * Math.PI * 2,
             targetX: x,
             targetY: y,
-            speed: Math.random() * 0.9 + 0.9,
+            speed: Math.random() * 0.85 + 0.85,
             state: Math.random() > 0.4 ? 'glide' : 'hover',
             timer: Math.random() * 110 + 60,
-            size: Math.random() * 1.1 + 2.5,
-            opacity: Math.random() * 0.28 + 0.34,
+            size: Math.random() * 1.0 + 2.4,
+            opacity,
             phase: Math.random() * Math.PI * 2,
+            wingFill: `rgba(252, 246, 232, ${(opacity * 0.85).toFixed(3)})`,
+            wingStroke: `rgba(155, 87, 10, ${(opacity * 0.35).toFixed(3)})`,
+            bodyFill: `rgba(212, 128, 22, ${Math.min(1, opacity * 1.05).toFixed(3)})`,
+            stripeFill: `rgba(38, 25, 18, ${(opacity * 0.92).toFixed(3)})`,
+            stingerStroke: `rgba(38, 25, 18, ${(opacity * 0.65).toFixed(3)})`,
           };
         });
 
         let raf = 0;
+        let running = false;
+        let lastDraw = 0;
+
         const animate = (t: number) => {
-          ctx.clearRect(0, 0, width, height);
+          if (!running) return;
+          raf = requestAnimationFrame(animate);
+
+          if (lastDraw && t - lastDraw < FRAME_INTERVAL_MS) return;
+          const dt = lastDraw ? Math.min((t - lastDraw) / 16.667, 2.5) : 1;
+          lastDraw = t;
+
+          // Dirty-rect clear only around each bee's previous position
+          for (const bee of bees) {
+            const clearR = Math.ceil(bee.size * 5.2) + 4;
+            ctx.clearRect(
+              Math.floor(bee.prevX - clearR),
+              Math.floor(bee.prevY - clearR),
+              clearR * 2,
+              clearR * 2
+            );
+          }
 
           for (const bee of bees) {
-            bee.timer -= 1;
+            bee.timer -= dt;
 
             if (bee.state === 'hover') {
-              bee.x += Math.sin(t * 0.0024 + bee.phase) * 0.42;
-              bee.y += Math.cos(t * 0.0031 + bee.phase) * 0.36;
-              bee.angle += Math.sin(t * 0.0018 + bee.phase) * 0.014;
+              bee.x += Math.sin(t * 0.0024 + bee.phase) * 0.42 * dt;
+              bee.y += Math.cos(t * 0.0031 + bee.phase) * 0.36 * dt;
+              bee.angle += Math.sin(t * 0.0018 + bee.phase) * 0.014 * dt;
 
               if (bee.timer <= 0) {
                 bee.state = 'glide';
                 bee.timer = Math.random() * 120 + 80;
-                const dist = Math.random() * 240 + 130;
+                const dist = Math.random() * 220 + 110;
                 const dir = bee.angle + (Math.random() - 0.5) * 1.9;
                 bee.targetX = bee.x + Math.cos(dir) * dist;
                 bee.targetY = bee.y + Math.sin(dir) * dist;
@@ -416,9 +493,9 @@ const navLinks = [
               let diff = targetAngle - bee.angle;
               while (diff > Math.PI) diff -= Math.PI * 2;
               while (diff < -Math.PI) diff += Math.PI * 2;
-              bee.angle += diff * 0.065;
-              bee.x += Math.cos(bee.angle) * bee.speed;
-              bee.y += Math.sin(bee.angle) * bee.speed;
+              bee.angle += diff * Math.min(1, 0.065 * dt);
+              bee.x += Math.cos(bee.angle) * bee.speed * dt;
+              bee.y += Math.sin(bee.angle) * bee.speed * dt;
 
               const distToTarget = Math.hypot(bee.targetX - bee.x, bee.targetY - bee.y);
               if (bee.timer <= 0 || distToTarget < 18) {
@@ -427,35 +504,35 @@ const navLinks = [
               }
             }
 
-            const pad = 36;
+            const pad = 32;
             if (bee.x < -pad) bee.x = width + pad;
             if (bee.x > width + pad) bee.x = -pad;
             if (bee.y < -pad) bee.y = height + pad;
             if (bee.y > height + pad) bee.y = -pad;
 
-            // Draw sleek futuristic small golden bee
-            ctx.save();
-            ctx.translate(bee.x, bee.y);
-            ctx.rotate(bee.angle);
+            bee.prevX = bee.x;
+            bee.prevY = bee.y;
 
             const s = bee.size;
             const bodyLen = s * 2.1;
             const bodyW = s * 1.15;
+            const haloR = s * 3.8;
 
-            // Subtle warm sunlit halo
-            const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, s * 3.8);
-            halo.addColorStop(0, `rgba(217, 138, 43, ${(bee.opacity * 0.24).toFixed(3)})`);
-            halo.addColorStop(1, 'rgba(217, 138, 43, 0)');
-            ctx.fillStyle = halo;
-            ctx.beginPath();
-            ctx.arc(0, 0, s * 3.8, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.save();
+            ctx.translate(bee.x, bee.y);
 
-            // Fluttering translucent warm-linen wings (crisp on travertine & forest)
+            // Stamp pre-rendered sunlit halo sprite (no per-frame gradient allocation)
+            ctx.globalAlpha = bee.opacity;
+            ctx.drawImage(haloSprite, -haloR, -haloR, haloR * 2, haloR * 2);
+            ctx.globalAlpha = 1;
+
+            ctx.rotate(bee.angle);
+
+            // Fluttering translucent warm-linen wings
             const wingSpeed = bee.state === 'glide' ? 0.048 : 0.036;
             const flap = Math.sin(t * wingSpeed + bee.phase * 10) * 0.42;
-            ctx.fillStyle = `rgba(252, 246, 232, ${(bee.opacity * 0.85).toFixed(3)})`;
-            ctx.strokeStyle = `rgba(155, 87, 10, ${(bee.opacity * 0.35).toFixed(3)})`;
+            ctx.fillStyle = bee.wingFill;
+            ctx.strokeStyle = bee.wingStroke;
             ctx.lineWidth = 0.6;
 
             ctx.save();
@@ -477,13 +554,13 @@ const navLinks = [
             ctx.restore();
 
             // Warm raw-honey amber abdomen + thorax
-            ctx.fillStyle = `rgba(212, 128, 22, ${(bee.opacity * 1.05).toFixed(3)})`;
+            ctx.fillStyle = bee.bodyFill;
             ctx.beginPath();
             ctx.ellipse(0, 0, bodyLen, bodyW, 0, 0, Math.PI * 2);
             ctx.fill();
 
             // Deep botanical-ink stripes
-            ctx.fillStyle = `rgba(38, 25, 18, ${(bee.opacity * 0.92).toFixed(3)})`;
+            ctx.fillStyle = bee.stripeFill;
             ctx.beginPath();
             ctx.ellipse(-bodyLen * 0.32, 0, bodyLen * 0.19, bodyW * 0.94, 0, 0, Math.PI * 2);
             ctx.ellipse(bodyLen * 0.16, 0, bodyLen * 0.19, bodyW * 0.94, 0, 0, Math.PI * 2);
@@ -494,7 +571,7 @@ const navLinks = [
             ctx.arc(bodyLen * 0.82, 0, s * 0.78, 0, Math.PI * 2);
             ctx.fill();
 
-            ctx.strokeStyle = `rgba(38, 25, 18, ${(bee.opacity * 0.65).toFixed(3)})`;
+            ctx.strokeStyle = bee.stingerStroke;
             ctx.lineWidth = 0.75;
             ctx.beginPath();
             ctx.moveTo(-bodyLen, 0);
@@ -503,15 +580,38 @@ const navLinks = [
 
             ctx.restore();
           }
+        };
 
+        const start = () => {
+          if (running || document.hidden || openModals.size > 0) return;
+          running = true;
+          lastDraw = 0;
           raf = requestAnimationFrame(animate);
         };
 
-        document.addEventListener('visibilitychange', () => {
-          if (document.hidden) cancelAnimationFrame(raf);
-          else raf = requestAnimationFrame(animate);
+        const stop = () => {
+          if (!running) return;
+          running = false;
+          cancelAnimationFrame(raf);
+          raf = 0;
+        };
+
+        const syncPlayback = () => {
+          if (document.hidden || openModals.size > 0) stop();
+          else start();
+        };
+
+        document.addEventListener('visibilitychange', syncPlayback);
+        window.addEventListener('heyhon:modal-state', syncPlayback);
+        window.addEventListener('pagehide', () => {
+          stop();
+          window.clearTimeout(resizeTimer);
+          window.removeEventListener('resize', onResize);
+          document.removeEventListener('visibilitychange', syncPlayback);
+          window.removeEventListener('heyhon:modal-state', syncPlayback);
         });
-        raf = requestAnimationFrame(animate);
+
+        start();
       })();
     </script>
   </body>

@@ -53,13 +53,14 @@ const schemas = [
         </div>
         <div class="lg:col-span-6">
           <video
-            src="/media/beekeeper.mp4"
-            autoplay
+            id="story-beekeeper-video"
+            data-src="/media/beekeeper.mp4"
             loop
             muted
             playsinline
+            preload="none"
             poster="/media/beekeeper.jpg"
-            class="w-full aspect-[4/5] max-h-[500px] rounded-2xl border border-ink/10 object-cover shadow-lg"
+            class="w-full aspect-[4/5] max-h-[500px] rounded-2xl border border-ink/10 object-cover shadow-lg bg-obsidian"
           ></video>
         </div>
       </div>
@@ -104,4 +105,56 @@ const schemas = [
       </div>
     </div>
   </section>
+
+  <script>
+    (function initStoryVideo() {
+      const video = document.getElementById('story-beekeeper-video') as HTMLVideoElement | null;
+      if (!video) return;
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const src = video.dataset.src;
+      if (!src) return;
+
+      const ensureLoaded = () => {
+        if (!video.getAttribute('src')) {
+          video.setAttribute('src', src);
+        }
+      };
+
+      if (reducedMotion) {
+        ensureLoaded();
+        video.controls = true;
+        return;
+      }
+
+      let inView = false;
+      const syncPlay = () => {
+        if (inView && !document.hidden) {
+          ensureLoaded();
+          video.play().catch(() => {});
+        } else if (!video.paused) {
+          video.pause();
+        }
+      };
+
+      if (typeof IntersectionObserver !== 'undefined') {
+        const observer = new IntersectionObserver(
+          (entries) => {
+            inView = entries.some((entry) => entry.isIntersecting);
+            syncPlay();
+          },
+          { rootMargin: '0px', threshold: 0.15 }
+        );
+        observer.observe(video);
+        document.addEventListener('visibilitychange', syncPlay);
+        window.addEventListener('pagehide', () => {
+          observer.disconnect();
+          document.removeEventListener('visibilitychange', syncPlay);
+          video.pause();
+        });
+      } else {
+        inView = true;
+        syncPlay();
+      }
+    })();
+  </script>
 </BaseLayout>

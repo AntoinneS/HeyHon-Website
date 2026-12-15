@@ -64,11 +64,11 @@ export default function ProductCard({ product, effectiveAvailable, status, showA
   };
 
   return (
-    <article className="group glass-pearl flex flex-col overflow-hidden rounded-2xl transition duration-300 hover:-translate-y-1 hover:shadow-lg">
+    <article className="group glass-pearl flex flex-col overflow-hidden rounded-2xl transition-[transform,border-color] duration-200 hover:-translate-y-1">
       {/* Sunlit Studio Pedestal */}
       <div className="jar-pedestal-light relative aspect-[4/3] overflow-hidden border-b border-obsidian/10 p-5 sm:p-6">
         <div className="absolute left-3.5 top-3.5 z-10 flex flex-wrap gap-1.5">
-          <span className="rounded-full border border-obsidian/10 bg-parchment/92 px-3 py-1 text-[11px] font-semibold text-ink shadow-xs backdrop-blur">
+          <span className="rounded-full border border-obsidian/10 bg-parchment/96 px-3 py-1 text-[11px] font-semibold text-ink shadow-xs">
             {product.badge}
           </span>
         </div>
@@ -76,13 +76,13 @@ export default function ProductCard({ product, effectiveAvailable, status, showA
         {/* Clean Minimal Stock Pill */}
         <div className="absolute right-3.5 top-3.5 z-10">
           {status === 'in_stock' && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/30 bg-parchment/92 px-2.5 py-1 text-[11px] font-medium text-gold-deep shadow-xs backdrop-blur">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/30 bg-parchment/96 px-2.5 py-1 text-[11px] font-medium text-gold-deep shadow-xs">
               <span className="h-1.5 w-1.5 rounded-full bg-gold"></span>
               In stock
             </span>
           )}
           {status === 'low_stock' && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/35 bg-parchment/92 px-2.5 py-1 text-[11px] font-semibold text-gold-deep shadow-xs backdrop-blur">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/35 bg-parchment/96 px-2.5 py-1 text-[11px] font-semibold text-gold-deep shadow-xs">
               <span className="h-1.5 w-1.5 rounded-full bg-gold"></span>
               Only {effectiveAvailable} left
             </span>
@@ -93,18 +93,22 @@ export default function ProductCard({ product, effectiveAvailable, status, showA
             </span>
           )}
           {status === 'coming_soon' && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/30 bg-parchment/92 px-2.5 py-1 text-[11px] font-semibold text-gold-deep">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/30 bg-parchment/96 px-2.5 py-1 text-[11px] font-semibold text-gold-deep">
               Waitlist open
             </span>
           )}
         </div>
 
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-10 bottom-3 h-5 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(38,25,18,0.22)_0%,transparent_72%)]"
+        />
         <img
           src={product.image}
           alt={product.name}
           loading="lazy"
           decoding="async"
-          className="h-full w-full object-contain drop-shadow-[0_12px_20px_rgba(38,25,18,0.18)] transition duration-500 group-hover:scale-105"
+          className="relative h-full w-full object-contain transition-transform duration-300 group-hover:scale-105"
         />
       </div>
 
